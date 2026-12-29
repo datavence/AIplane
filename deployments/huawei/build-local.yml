@@ -1,0 +1,27 @@
+name: aiplane-build
+services:
+  api:
+    image: aiplane/api:dev-local
+    build:
+      context: ../../apps/api
+      dockerfile: Dockerfile.api
+  web:
+    image: aiplane/web:dev-local
+    build:
+      context: ../..
+      dockerfile: apps/web/Dockerfile.web
+  admin:
+    image: aiplane/admin:dev-local
+    build:
+      context: ../..
+      dockerfile: apps/admin/Dockerfile.admin
+  space:
+    image: aiplane/space:dev-local
+    build:
+      context: ../..
+      dockerfile: apps/space/Dockerfile.space
+  live:
+    image: aiplane/live:dev-local
+    build:
+      context: ../..
+      dockerfile: apps/live/Dockerfile.live

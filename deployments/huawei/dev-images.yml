@@ -1,0 +1,9 @@
+services:
+  api: {image: "aiplane/api:dev-local"}
+  migrator: {image: "aiplane/api:dev-local"}
+  worker: {image: "aiplane/api:dev-local"}
+  beat-worker: {image: "aiplane/api:dev-local"}
+  web: {image: "aiplane/web:dev-local"}
+  admin: {image: "aiplane/admin:dev-local"}
+  space: {image: "aiplane/space:dev-local"}
+  live: {image: "aiplane/live:dev-local"}
