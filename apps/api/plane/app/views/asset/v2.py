@@ -18,7 +18,7 @@ from rest_framework.permissions import AllowAny
 
 # Module imports
 from ..base import BaseAPIView
-from plane.db.models import FileAsset, Workspace, Project, User
+from plane.db.models import FileAsset, Workspace, Project, User, ProjectMember, Issue
 from plane.settings.storage import S3Storage
 from plane.app.permissions import allow_permission, ROLE
 from plane.utils.cache import invalidate_cache_directly
@@ -751,11 +751,27 @@ class DuplicateAssetEndpoint(BaseAPIView):
             if not Project.objects.filter(id=project_id, workspace=workspace).exists():
                 return Response({"error": "Project not found"}, status=status.HTTP_404_NOT_FOUND)
 
-        storage = S3Storage(request=request)
-        original_asset = FileAsset.objects.filter(id=asset_id, is_uploaded=True).first()
+        # Use internal storage client for server-side copy operations.
+        storage = S3Storage()
+        original_asset = FileAsset.objects.filter(
+            id=asset_id, workspace=workspace, is_uploaded=True, is_deleted=False
+        ).first()
 
         if not original_asset:
             return Response({"error": "Asset not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        memberships = ProjectMember.objects.filter(
+            workspace=workspace, member=request.user, is_active=True, role__gte=ROLE.MEMBER.value
+        )
+        if original_asset.project_id and not memberships.filter(project_id=original_asset.project_id).exists():
+            return Response({"error": "Asset not found"}, status=status.HTTP_404_NOT_FOUND)
+        if project_id and not memberships.filter(project_id=project_id).exists():
+            return Response({"error": "Project not found"}, status=status.HTTP_404_NOT_FOUND)
+        if entity_type == FileAsset.EntityTypeContext.ISSUE_ATTACHMENT:
+            if not project_id or not entity_id or not Issue.objects.filter(
+                workspace=workspace, project_id=project_id, id=entity_id
+            ).exists():
+                return Response({"error": "Issue not found"}, status=status.HTTP_404_NOT_FOUND)
 
         destination_key = f"{workspace.id}/{uuid.uuid4().hex}-{original_asset.attributes.get('name')}"
         duplicated_asset = FileAsset.objects.create(
@@ -773,7 +789,13 @@ class DuplicateAssetEndpoint(BaseAPIView):
             storage_metadata=original_asset.storage_metadata,
             **self.get_entity_id_field(entity_type=entity_type, entity_id=entity_id),
         )
-        storage.copy_object(original_asset.asset, destination_key)
+        copy_response = storage.copy_object(original_asset.asset, destination_key)
+        if not copy_response:
+            duplicated_asset.delete()
+            return Response(
+                {"error": "Asset duplication failed"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
         # Update the is_uploaded field for all newly created assets
         FileAsset.objects.filter(id=duplicated_asset.id).update(is_uploaded=True)
 

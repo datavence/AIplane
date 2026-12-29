@@ -1,0 +1,146 @@
+name: aiplane
+x-default: &default
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+x-backend: &backend
+  <<: *default
+  image: aiplane/api:dv3128845
+  environment:
+    DEBUG: "0"
+    SECRET_KEY: ${APP_SECRET:?}
+    ENABLE_SIGNUP: "0"
+    ENABLE_MAGIC_LINK_LOGIN: "0"
+    ENABLE_EMAIL_PASSWORD: "1"
+    ENABLE_SMTP: "0"
+    IS_INTERCOM_ENABLED: "0"
+    WEB_URL: ${ORIGIN:?}
+    APP_BASE_URL: ${ORIGIN:?}
+    ADMIN_BASE_URL: ${ORIGIN:?}
+    SPACE_BASE_URL: ${ORIGIN:?}
+    LIVE_BASE_URL: ${ORIGIN:?}
+    LIVE_SERVER_SECRET_KEY: ${LIVE_SECRET:?}
+    CORS_ALLOWED_ORIGINS: ${ORIGIN:?}
+    ALLOWED_HOSTS: "api,localhost,127.0.0.1,aiplane.com.br"
+    GUNICORN_WORKERS: "1"
+    POSTGRES_HOST: plane-db
+    POSTGRES_DB: plane
+    POSTGRES_USER: plane
+    POSTGRES_PASSWORD: ${DB_PASS:?}
+    DATABASE_URL: postgresql://plane:${DB_PASS:?}@plane-db:5432/plane
+    REDIS_HOST: plane-redis
+    REDIS_URL: redis://plane-redis:6379/0
+    RABBITMQ_HOST: plane-mq
+    RABBITMQ_USER: plane
+    RABBITMQ_PASSWORD: ${MQ_PASS:?}
+    RABBITMQ_VHOST: plane
+    AWS_ACCESS_KEY_ID: planeuploads
+    AWS_SECRET_ACCESS_KEY: ${FILES_PASS:?}
+    AWS_REGION: us-east-1
+    AWS_S3_ENDPOINT_URL: http://plane-files:8333
+    AWS_S3_BUCKET_NAME: uploads
+    USE_MINIO: "1"
+    MINIO_ENDPOINT_SSL: "0"
+    FILE_SIZE_LIMIT: "5242880"
+  depends_on:
+    migrator: {condition: service_completed_successfully}
+    plane-redis: {condition: service_healthy}
+    plane-mq: {condition: service_healthy}
+    plane-files: {condition: service_started}
+services:
+  plane-db:
+    <<: *default
+    image: postgres@sha256:9b8a3e9df409af98166c2faa940273f65a7a09fe4d5639c12027106aaaf3f8c1
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASS:?}
+      POSTGRES_DB: plane
+      POSTGRES_USER: plane
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "plane", "-d", "plane"]
+      interval: 5s
+      retries: 20
+  plane-redis:
+    <<: *default
+    image: valkey/valkey@sha256:7dbb7a46179bc0761ec69e549b1d389074e1d110234c68d8e4bbee120e0e9b8a
+    volumes: ["redisdata:/data"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      retries: 20
+  plane-mq:
+    <<: *default
+    image: rabbitmq@sha256:8080b109cf21c965a4bc0015e93b1b64c07f435b1586a959990f7de742934b43
+    hostname: plane-mq
+    environment:
+      RABBITMQ_DEFAULT_USER: plane
+      RABBITMQ_DEFAULT_PASS: ${MQ_PASS:?}
+      RABBITMQ_DEFAULT_VHOST: plane
+    volumes:
+      - mqdata:/var/lib/rabbitmq
+      - ./rabbitmq.conf:/etc/rabbitmq/conf.d/40-aiplane.conf:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      retries: 15
+  plane-files:
+    <<: *default
+    image: chrislusf/seaweedfs@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+    command: mini -dir=/data -ip.bind=0.0.0.0 -admin.allowInsecureBind=false
+    environment:
+      AWS_ACCESS_KEY_ID: planeuploads
+      AWS_SECRET_ACCESS_KEY: ${FILES_PASS:?}
+    volumes: ["uploads:/data"]
+  migrator:
+    <<: *backend
+    restart: "no"
+    command: ./bin/docker-entrypoint-migrator.sh
+    depends_on:
+      plane-db: {condition: service_healthy}
+  api:
+    <<: *backend
+    command: ./bin/docker-entrypoint-api.sh
+  worker:
+    <<: *backend
+    command: celery -A plane worker -l info --concurrency=1
+  beat-worker:
+    <<: *backend
+    command: ./bin/docker-entrypoint-beat.sh
+  live:
+    <<: *default
+    image: aiplane/live:9d3b5d9
+    environment:
+      PORT: "3000"
+      API_BASE_URL: http://api:8000
+      WEB_BASE_URL: ${ORIGIN:?}
+      LIVE_BASE_URL: ${ORIGIN:?}
+      LIVE_BASE_PATH: /live
+      LIVE_SERVER_SECRET_KEY: ${LIVE_SECRET:?}
+      REDIS_URL: redis://plane-redis:6379/0
+      REDIS_HOST: plane-redis
+    depends_on:
+      plane-redis: {condition: service_healthy}
+  web:
+    <<: *default
+    image: aiplane/web:dv3128845
+  admin:
+    <<: *default
+    image: aiplane/admin:dv3128845
+  space:
+    <<: *default
+    image: aiplane/space:dv3128845
+  proxy:
+    <<: *default
+    image: caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    ports: ["127.0.0.1:18765:80"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    depends_on: [api, web, admin, space, live]
+volumes:
+  pgdata:
+  redisdata:
+  mqdata:
+  uploads:
+  caddydata:
