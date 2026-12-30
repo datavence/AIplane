@@ -1,0 +1,64 @@
+name: AIplane - validacao
+on:
+  push:
+    branches: [develop, production]
+  pull_request:
+    branches: [develop, production]
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aiplane-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: AIplane / testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Conferir origem de propostas para production
+        if: github.event_name == 'pull_request' && github.base_ref == 'production'
+        env:
+          SOURCE: ${{ github.event.pull_request.head.repo.full_name }}
+          BRANCH: ${{ github.head_ref }}
+        run: test "$SOURCE" = "$GITHUB_REPOSITORY" && test "$BRANCH" = develop
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Copia de tarefas e comentarios
+        run: node deployments/huawei/test-copy.cjs
+      - name: Compilar API e testar com dados descartaveis
+        working-directory: deployments/huawei
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ORIGIN=http://127.0.0.1:18765
+          for key in APP_SECRET DB_PASS LIVE_SECRET FILES_PASS MQ_PASS; do
+            export "$key=$(openssl rand -hex 32)"
+          done
+          dc=(docker compose -p aiplane-check -f compose-dv.yml -f dev-images.yml)
+          "${dc[@]}" config --quiet
+          docker compose -f build-local.yml build api
+          "${dc[@]}" up -d --wait --wait-timeout 180 plane-db plane-redis plane-mq plane-files
+          "${dc[@]}" up -d --no-deps proxy
+          api=("${dc[@]}" run --rm -T --no-deps api python manage.py)
+          "${api[@]}" migrate --noinput
+          "${api[@]}" configure_instance
+          "${api[@]}" create_bucket
+          "${api[@]}" check
+          "${api[@]}" migrate --check
+          for suite in check-local.py test-dv.py; do
+            "${api[@]}" shell -c 'import sys; exec(sys.stdin.read())' < "$suite"
+          done
+      - name: Registrar candidato aprovado nos testes
+        if: github.event_name == 'push' && github.ref == 'refs/heads/production'
+        run: |
+          echo "Commit testado: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "Sem deploy. Siga deployments/huawei/PUBLICACAO.md." >> "$GITHUB_STEP_SUMMARY"
