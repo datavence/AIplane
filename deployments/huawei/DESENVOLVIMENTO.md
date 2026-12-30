@@ -1,27 +1,59 @@
-# Desenvolvimento local do AIplane
+# Desenvolvimento em equipe do AIplane
 
-Abra esta pasta no Codex. O repositório original em AIplane contém os metadados Git desta árvore de trabalho. Mantenha ambas as pastas. Use a branch personalizada como base. Para uma tarefa nova, com alterações locais salvas e a base atualizada, use git switch -c feat/nome-da-mudanca local/codex-aiplane.
+A versão da DataVence fica em `develop`. O GitHub pode abrir em `preview`. Confira a branch ao clonar e ao abrir o Pull Request. A branch `local/recuperacao-datavence-3128845` registra a base histórica.
 
-## Atalhos no PowerShell a partir da raiz
+## Primeira execução no Windows
 
-    .\deployments\huawei\local.ps1 iniciar
-    .\deployments\huawei\local.ps1 status
-    .\deployments\huawei\local.ps1 compilar web
-    .\deployments\huawei\local.ps1 testar
-    .\deployments\huawei\local.ps1 parar
+Instale Git, PowerShell 7, Node.js 24 e Docker Desktop com Compose v2 e contêineres Linux. Inicie o Docker Desktop. A primeira compilação usa internet para baixar imagens e dependências. Execute no PowerShell 7 em uma pasta de trabalho livre.
 
-O Docker Desktop precisa estar ativo. Use http://127.0.0.1:18765/ e http://127.0.0.1:18765/god-mode/. A conta da Huawei e as contas do site público não são usadas aqui. Caso seja exibido o formulário inicial, utilize somente dados de teste e senha exclusiva. Não exponha a porta local.
+```powershell
+git clone --branch develop https://github.com/datavence/AIplane.git
+cd AIplane
+git switch -c feat/minha-alteracao
+.\deployments\huawei\local.ps1 preparar
+.\deployments\huawei\local.ps1 compilar todos
+.\deployments\huawei\local.ps1 testar
+```
 
-O comando iniciar reutiliza as imagens locais. Após editar, compilar aceita web, admin, api, live, space ou todos e reinicia o ambiente local com as imagens atualizadas. Alterações compartilhadas podem exigir todos. O nome do projeto Docker é aiplane-check. As tags dev-local são separadas das imagens publicadas. As variáveis locais ficam fora do Git em %USERPROFILE%\AppData\Local\AIplane-test\local.env. O ensaio reutiliza volumes locais e parar preserva os dados.
+`preparar` cria cinco segredos aleatórios em `%LOCALAPPDATA%\AIplane-test\local.env` e valida a configuração. Pode repetir o comando sem substituir o arquivo. Preserve esse arquivo enquanto usar os volumes locais. Se já tiver volumes e perder o arquivo, recupere sua cópia privada antes de iniciar. Novas senhas não abrem o banco existente.
 
-O comando testar verifica as três páginas, cadastro e SMTP desligados, o código cliente da cópia, consistência do Django, migrações e anexos temporários. Complementar com testes do pacote alterado. Para exercitar permissões e cópia entre projetos no ambiente de teste iniciado, use também o teste abaixo com dados fictícios.
+`compilar todos` baixa as imagens de apoio ausentes, compila os cinco serviços e inicia o projeto Docker `aiplane-check`. Abra [o aplicativo](http://127.0.0.1:18765/) ou [a administração](http://127.0.0.1:18765/god-mode/). No formulário inicial, crie uma conta de teste com senha exclusiva. Mantenha a porta local, o cadastro público fechado e o SMTP desligado. Use dados fictícios. O ambiente dispensa acesso à Huawei e às contas de produção.
 
-    Get-Content .\deployments\huawei\test-dv.py -Raw | docker exec -i aiplane-check-api-1 python manage.py shell -c 'exec(open("/dev/stdin").read())'
+## Rotina
+
+```powershell
+.\deployments\huawei\local.ps1 iniciar
+.\deployments\huawei\local.ps1 status
+.\deployments\huawei\local.ps1 compilar web
+.\deployments\huawei\local.ps1 testar
+.\deployments\huawei\local.ps1 parar
+```
+
+- `iniciar` reutiliza imagens locais. Após editar ou trocar de branch, recompile o serviço afetado com `web`, `admin`, `api`, `live` ou `space`. Para mudanças compartilhadas, use `todos`. Clones no mesmo computador compartilham o projeto Docker e a porta.
+- `testar` verifica as páginas, cadastro, SMTP, Django, migrações, anexos, comentários e permissões na cópia entre projetos. Os testes de cópia desfazem a transação e removem objetos temporários. Execute também os testes do pacote alterado e confira mudanças visuais no navegador.
+- `parar` preserva volumes. Use o script local desta pasta. Evite o Compose da raiz, scripts de instalação, túneis e qualquer comando que exclua volumes.
+- Se o contexto for bloqueado, confira `docker context ls` e abra uma sessão local sem substituições de destino. Se faltar uma imagem, execute `compilar todos`.
+
+## Enviar para revisão
+
+Com acesso de escrita, revise os arquivos e substitua os exemplos pelos nomes da sua tarefa. Sem acesso de escrita, crie um fork que inclua `develop` e envie sua branch para esse fork.
+
+```powershell
+git status -sb
+git diff
+git add -- caminho/do/arquivo
+git diff --cached
+git commit -m "Descreva a alteração"
+git push -u origin HEAD
+```
+
+Abra o Pull Request com destino **datavence/AIplane → develop**. Descreva o problema, a mudança e os testes. Inclua capturas sem dados pessoais se alterar telas. Aguarde revisão. O repositório é público. Exclua do envio arquivos de ambiente, credenciais, dumps, logs privados e exportações Docker. A publicação em produção exige autorização separada.
+
+Para outra tarefa, com as alterações anteriores salvas, execute `git fetch origin` e `git switch --no-track -c fix/nome-da-correcao origin/develop`.
 
 ## Mapa do código
 
-- apps/web contém a interface principal e a cópia de tarefas em core/components/issues/issue-modal.
-- apps/api contém o Django e a validação de anexos em plane/app/views/asset/v2.py.
-- apps/admin contém o painel da instância. apps/space contém as páginas compartilhadas. apps/live atende colaboração.
-- packages/propel/src/icons/brand contém os logotipos.
-- deployments/huawei contém arquivos atuais e material histórico de instalação. O guia RECUPERACAO.md registra o ambiente publicado.
+- `apps/web` contém a interface e a cópia de tarefas em `core/components/issues/issue-modal`.
+- `apps/api` contém o Django e a validação de anexos em `plane/app/views/asset/v2.py`.
+- `apps/admin` contém o painel da instância, `apps/space` as páginas compartilhadas e `apps/live` a colaboração.
+- `packages/propel/src/icons/brand` contém os logotipos.

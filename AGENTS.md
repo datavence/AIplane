@@ -2,7 +2,7 @@
 
 Esta pasta é o projeto próprio do AIplane. Responda em português do Brasil. Preserve as instruções técnicas abaixo. Leia deployments/huawei/RECUPERACAO.md e deployments/huawei/DESENVOLVIMENTO.md para o contexto. Não use credenciais, regras, bancos ou rastreabilidade do SGP2 neste projeto.
 
-- Confira git status -sb, a branch e o remoto antes de editar. A base personalizada está em origin/local/recuperacao-datavence-3128845. Proteja main e preview. Trabalhe localmente em uma branch de mudança com base personalizada, preservando arquivos locais do usuário.
+- Confira git status -sb, a branch e o remoto antes de editar. Crie uma branch de mudança a partir de origin/develop e direcione o Pull Request para develop. A origem histórica é origin/local/recuperacao-datavence-3128845. Proteja main e preview e preserve arquivos locais do usuário.
 - O repositório é público. Revise o diff e adicione somente os arquivos pretendidos ao Git. Nunca inclua chaves, tokens, .env, certificados, dumps, logs privados ou exportações Docker. Não faça push, merge, deploy nem contrate recursos sem autorização correspondente.
 - Para desenvolvimento use deployments/huawei/local.ps1. Não use bootstrap.sh, public.yml, o túnel privado antigo nem o Compose da raiz para o ensaio. Não execute comandos contra a Huawei para alterações apenas locais. Nunca execute down -v ou apague volumes como parte de um teste.
 - Recompile o serviço afetado. Teste o comportamento alterado, incluindo erros e permissões. Confira mudanças visuais no navegador local. Não crie dados de teste em produção. Preserve a identidade AI Plane, pt-BR, America/Sao_Paulo, início na segunda-feira, acesso por convite e cópia entre projetos com validação de permissões.

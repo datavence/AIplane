@@ -1,3 +1,9 @@
+# AIplane da DataVence
+
+Use a branch **develop** para trabalhar na versão personalizada. Comece pelo
+[guia da equipe](deployments/huawei/DESENVOLVIMENTO.md) para preparar o Docker local,
+testar e abrir um Pull Request para `develop`. A documentação abaixo é do projeto original.
+
 <br /><br />
 
 <p align="center">
