@@ -51,6 +51,14 @@ Abra o Pull Request com destino **datavence/AIplane → develop**. Descreva o pr
 
 Para outra tarefa, com as alterações anteriores salvas, execute `git fetch origin` e `git switch --no-track -c fix/nome-da-correcao origin/develop`.
 
+## Testes no GitHub
+
+Em cada envio e Pull Request para `develop` ou `production`, acompanhe **AIplane / testes** na aba Checks ou em [Actions](https://github.com/datavence/AIplane/actions?query=workflow%3A%22AIplane+-+validacao%22). Abra a etapa com falha para ver o erro. Corrija na branch de trabalho e envie um novo commit.
+
+O teste verifica a cópia no cliente, compila a API e usa banco, fila, cache e armazenamento descartáveis para validar migrações, padrões, cadastro fechado, SMTP desligado, anexos assinados, permissões e comentários. Ele não compila as interfaces nem simula uma atualização de um banco existente. Mantenha o ensaio local.
+
+Para promover a versão revisada, siga o [procedimento de publicação](PUBLICACAO.md).
+
 ## Mapa do código
 
 - `apps/web` contém a interface e a cópia de tarefas em `core/components/issues/issue-modal`.
